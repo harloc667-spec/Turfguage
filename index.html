@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10251d">
+  <meta name="description" content="TurfGauge — smarter turf management. Track growing degree days and local lawn weather.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>TurfGauge</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0d1713; --panel:#17251e; --panel2:#1d3027; --line:#2b4035; --text:#f1f7f2; --muted:#a4b7aa; --green:#35c982; --amber:#f2c66d; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .app { min-height:100dvh; max-width:620px; margin:auto; display:flex; flex-direction:column; }
+    header { padding:calc(16px + env(safe-area-inset-top)) 20px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+    .brand { font-size:25px; font-weight:800; letter-spacing:-.7px; }
+    .tagline { color:var(--muted); font-size:10px; letter-spacing:1.5px; margin-top:3px; }
+    .status { font-size:11px; border:1px solid #2d6b4c; color:#8de4b2; background:#143323; border-radius:20px; padding:6px 9px; }
+    main { flex:1; overflow:auto; padding:18px 18px 28px; }
+    nav { display:flex; padding:9px 18px calc(9px + env(safe-area-inset-bottom)); background:#111e18; border-top:1px solid var(--line); position:sticky; bottom:0; z-index:5; }
+    nav button { flex:1; border:0; color:var(--muted); background:transparent; padding:8px; font-size:12px; display:flex; flex-direction:column; gap:5px; align-items:center; }
+    nav button.active { color:var(--green); font-weight:700; }
+    .navicon { font-size:20px; line-height:1; }
+    h2 { font-size:18px; margin:4px 0 14px; }
+    .sub { color:var(--muted); font-size:12px; }
+    .location { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .gauge-wrap { display:flex; flex-direction:column; align-items:center; padding:4px 0 12px; }
+    .gauge { width:min(78vw,280px); height:auto; overflow:visible; }
+    .gauge-number { font-size:38px; font-weight:800; fill:var(--text); }
+    .gauge-label { font-size:12px; fill:var(--muted); }
+    .muted-center { color:var(--muted); font-size:12px; margin-top:-2px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:17px; padding:15px; margin:12px 0; }
+    .card.soft { background:var(--panel2); border:0; }
+    .eyebrow { color:var(--muted); font-size:10px; letter-spacing:1.1px; font-weight:700; margin-bottom:7px; }
+    .prediction { font-size:20px; font-weight:750; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .stat { background:var(--panel); border:1px solid var(--line); border-radius:15px; padding:13px; }
+    .stat .value { font-size:27px; font-weight:800; color:var(--green); margin-top:5px; }
+    .forecast-row { display:grid; grid-template-columns:1.05fr 1.2fr .75fr; align-items:center; gap:6px; padding:12px 10px; border-bottom:1px solid var(--line); border-radius:10px; }
+    .forecast-row:last-child { border-bottom:0; }
+    .forecast-row.predicted { background:#173b2a; outline:1px solid #2b8054; }
+    .day { font-weight:700; font-size:13px; }
+    .weather { color:var(--muted); font-size:11px; margin-top:4px; }
+    .temps { font-size:13px; text-align:center; }
+    .gdd { text-align:right; font-size:13px; font-weight:700; }
+    .pill { display:inline-block; font-size:9px; color:#9de7ba; background:#24583d; padding:3px 6px; border-radius:10px; margin-top:4px; }
+    .condition { display:flex; gap:10px; align-items:flex-start; margin-top:10px; font-size:13px; }
+    label { display:block; font-size:13px; font-weight:650; margin:15px 0 7px; }
+    input,select { width:100%; background:#0f1b15; border:1px solid var(--line); color:var(--text); border-radius:11px; padding:12px; font:inherit; }
+    button.action { background:#1c6842; color:white; border:0; border-radius:12px; padding:12px 15px; font-weight:700; margin-top:12px; width:100%; }
+    button.secondary { background:var(--panel2); border:1px solid var(--line); }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .note { font-size:11px; color:var(--muted); line-height:1.45; }
+    .error { color:#ffd28a; font-size:12px; margin-top:9px; }
+    .hidden { display:none !important; }
+    @media (min-width:600px) { body { padding:18px 0; } .app { min-height:calc(100dvh - 36px); border:1px solid var(--line); border-radius:22px; overflow:hidden; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><div class="brand">TurfGauge</div><div class="tagline">SMARTER TURF MANAGEMENT</div></div>
+    <div class="status" id="weatherStatus">Getting weather…</div>
+  </header>
+  <main id="content">
+    <section id="homePage">
+      <div class="location"><strong>GDD progress</strong><span class="sub" id="placeName">Finding location…</span></div>
+      <div class="gauge-wrap">
+        <svg class="gauge" viewBox="0 0 220 190" role="img" aria-label="Growing degree day progress">
+          <circle cx="110" cy="100" r="82" fill="none" stroke="#34483d" stroke-width="13" stroke-dasharray="386.4 128.8" transform="rotate(135 110 100)" stroke-linecap="round"/>
+          <circle id="progressArc" cx="110" cy="100" r="82" fill="none" stroke="#35c982" stroke-width="13" stroke-dasharray="0 515.2" transform="rotate(135 110 100)" stroke-linecap="round"/>
+          <text id="gddNumber" x="110" y="94" text-anchor="middle" class="gauge-number">108</text>
+          <text id="gddTarget" x="110" y="119" text-anchor="middle" class="gauge-label">of 200 GDD</text>
+        </svg>
+        <div class="muted-center" id="gddPercent">54% of target</div>
+      </div>
+      <div class="card soft">
+        <div class="eyebrow">PREDICTED PGR APPLICATION</div>
+        <div class="prediction" id="predictedDay">Calculating forecast…</div>
+        <div class="sub" id="predictionNote">Based on the forecast and your target.</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="sub">Today's forecast GDD</div><div class="value" id="todayGdd">—</div><div class="sub" id="todayTemps">Loading…</div></div>
+        <div class="stat"><div class="sub">7-day predicted GDD</div><div class="value" id="weekGdd">—</div><div class="sub">From forecast temperatures</div></div>
+      </div>
+      <h2 style="margin-top:22px">7-day weather forecast</h2>
+      <div class="sub" style="margin-bottom:8px">Daily GDD is estimated from forecast high and low temperatures.</div>
+      <div class="card" style="padding:7px" id="forecastList"><div class="sub" style="padding:10px">Loading forecast…</div></div>
+      <div class="card">
+        <div class="eyebrow">SPRAYING CONDITIONS</div>
+        <div id="sprayConditions" class="sub">Checking forecast conditions…</div>
+      </div>
+      <div class="note">GDD is an estimate of thermal growth, not a direct measurement of turf growth. Confirm product label directions and weather restrictions before applying any PGR.</div>
+    </section>
+    <section id="profilePage" class="hidden">
+      <h2>Your lawn profile</h2>
+      <div class="card">
+        <div class="eyebrow">LOCATION</div>
+        <div style="font-weight:700" id="profileLocation">Mount Gambier, South Australia</div>
+        <div class="sub" style="margin-top:4px">Weather uses your device location when permission is granted.</div>
+        <button class="action secondary" id="refreshLocation">Use my current location</button>
+      </div>
+      <label for="grass">Grass type</label>
+      <select id="grass">
+        <option>Couch / Bermuda</option><option>Kikuyu</option><option>Buffalo</option><option>Tall fescue</option><option>Perennial ryegrass</option><option>Zoysia</option>
+      </select>
+      <label for="product">PGR product</label>
+      <select id="product"><option>Primo Maxx</option><option>T-Nex</option><option>Other / custom product</option><option>No PGR selected</option></select>
+      <label for="lawnSize">Lawn size (m²)</label>
+      <input id="lawnSize" type="number" min="0" placeholder="e.g. 100">
+      <div class="two">
+        <div><label for="baseTemp">GDD base temp (°C)</label><input id="baseTemp" type="number" step="0.5" value="10"></div>
+        <div><label for="targetGdd">GDD target</label><input id="targetGdd" type="number" min="1" value="200"></div>
+      </div>
+      <label for="startingGdd">Current accumulated GDD</label>
+      <input id="startingGdd" type="number" min="0" value="108">
+      <label for="units">Temperature display</label>
+      <select id="units"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select>
+      <button class="action" id="saveProfile">Save profile</button>
+      <p class="note" style="margin-top:12px">The starting GDD, base temperature and target are editable placeholders. They are not verified recommendations for your grass/PGR combination. Set them using reliable local turf guidance and the product label.</p>
+      <p class="note">This first version saves settings on this device. It does not yet sync between devices or send notifications.</p>
+    </section>
+    <div id="message" class="error"></div>
+  </main>
+  <nav>
+    <button id="homeTab" class="active" aria-label="Home"><span class="navicon">⌂</span>Home</button>
+    <button id="profileTab" aria-label="Profile"><span class="navicon">♙</span>Profile</button>
+  </nav>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const fallback = {lat:-37.8318, lon:140.7804, name:"Mount Gambier, SA"};
+let locationData = {...fallback}, forecast = null;
+let settings = {grass:"Couch / Bermuda", product:"Primo Maxx", lawnSize:"100", baseTemp:10, targetGdd:200, startingGdd:108, units:"C"};
+try { settings = {...settings, ...JSON.parse(localStorage.getItem("turfgauge-settings") || "{}")}; } catch(e) {}
+function loadSettings() {
+  $("grass").value=settings.grass; $("product").value=settings.product; $("lawnSize").value=settings.lawnSize;
+  $("baseTemp").value=settings.baseTemp; $("targetGdd").value=settings.targetGdd; $("startingGdd").value=settings.startingGdd; $("units").value=settings.units;
+}
+function saveSettings() {
+  settings={grass:$("grass").value,product:$("product").value,lawnSize:$("lawnSize").value,baseTemp:Number($("baseTemp").value)||10,targetGdd:Math.max(1,Number($("targetGdd").value)||200),startingGdd:Math.max(0,Number($("startingGdd").value)||0),units:$("units").value};
+  localStorage.setItem("turfgauge-settings",JSON.stringify(settings)); renderForecast();
+  $("message").textContent="Profile saved on this device.";
+}
+function showTab(tab) {
+  $("homePage").classList.toggle("hidden",tab!=="home"); $("profilePage").classList.toggle("hidden",tab!=="profile");
+  $("homeTab").classList.toggle("active",tab==="home"); $("profileTab").classList.toggle("active",tab==="profile");
+  $("message").textContent=""; $("content").scrollTop=0;
+}
+$("homeTab").onclick=()=>showTab("home"); $("profileTab").onclick=()=>showTab("profile"); $("saveProfile").onclick=saveSettings;
+function weatherText(code) {
+  if(code===0)return "Clear"; if([1,2,3].includes(code))return "Partly cloudy"; if([45,48].includes(code))return "Fog";
+  if([51,53,55,56,57].includes(code))return "Drizzle"; if([61,63,65,66,67,80,81,82].includes(code))return "Rain";
+  if([71,73,75,77,85,86].includes(code))return "Snow"; if([95,96,99].includes(code))return "Thunderstorms"; return "Mixed conditions";
+}
+function gdd(max,min) { return Math.max(0,((max+min)/2)-Number(settings.baseTemp)); }
+function fmtDate(iso, i) { if(i===0)return "Today"; const d=new Date(iso+"T12:00:00"); return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric"}); }
+function renderForecast() {
+  if(!forecast)return;
+  const days=forecast.daily, unit=settings.units==="F"?"°F":"°C", convert=v=>settings.units==="F"?Math.round(v*9/5+32):Math.round(v);
+  const daily=days.time.map((date,i)=>({date,hi:days.temperature_2m_max[i],lo:days.temperature_2m_min[i],rain:days.precipitation_probability_max?.[i]??null,wind:days.wind_speed_10m_max?.[i]??null,code:days.weather_code[i]}));
+  const values=daily.map(d=>gdd(d.hi,d.lo)), start=Number(settings.startingGdd)||0, target=Number(settings.targetGdd)||200;
+  const week=values.reduce((a,b)=>a+b,0), total=start, pct=Math.min(100,total/target*100);
+  $("gddNumber").textContent=Math.round(total); $("gddTarget").textContent=`of ${target} GDD`;
+  $("progressArc").setAttribute("stroke-dasharray",`${386.4*pct/100} 515.2`); $("gddPercent").textContent=`${Math.round(pct)}% of target`;
+  $("todayGdd").textContent=values[0].toFixed(1); $("todayTemps").textContent=`${convert(daily[0].hi)}${unit} / ${convert(daily[0].lo)}${unit}`;
+  $("weekGdd").textContent=week.toFixed(1);
+  let cumulative=total, predicted=-1;
+  values.forEach((v,i)=>{cumulative+=v;if(predicted<0&&cumulative>=target)predicted=i;});
+  $("predictedDay").textContent=predicted>=0?fmtDate(daily[predicted].date,predicted):"Not within 7 days";
+  $("predictionNote").textContent=predicted>=0?"Forecast GDD is expected to reach your target on this day.":"The forecast does not reach your target in the next 7 days.";
+  $("forecastList").innerHTML=daily.map((d,i)=>`<div class="forecast-row ${i===predicted?"predicted":""}">
+    <div><div class="day">${fmtDate(d.date,i)}</div><div class="weather">${weatherText(d.code)}${i===predicted?'<div class="pill">Predicted PGR day</div>':""}</div></div>
+    <div class="temps">${convert(d.hi)}${unit} / ${convert(d.lo)}${unit}</div>
+    <div class="gdd">+${values[i].toFixed(1)}<div class="sub">GDD</div></div>
+  </div>`).join("");
+  const today=daily[0], notes=[];
+  if(today.rain!==null&&today.rain>=40)notes.push(`Rain chance today is ${today.rain}%. Check the product label for rainfastness and rain restrictions.`);
+  if(today.wind!==null&&today.wind>=20)notes.push(`Forecast maximum wind is ${Math.round(today.wind)} km/h. Check label wind restrictions and drift risk.`);
+  if(today.hi>=30)notes.push("Warm conditions forecast. Check the label's temperature restrictions.");
+  if(!notes.length)notes.push("No obvious weather flag from this forecast, but always check conditions at application time and follow the product label.");
+  $("sprayConditions").textContent=notes.join(" ");
+}
+async function fetchWeather(lat=locationData.lat,lon=locationData.lon) {
+  $("weatherStatus").textContent="Updating…";
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,weather_code&forecast_days=7&timezone=auto`;
+  try {
+    const response=await fetch(url); if(!response.ok)throw new Error("Weather service unavailable");
+    forecast=await response.json(); renderForecast(); $("weatherStatus").textContent="Weather updated";
+    $("placeName").textContent=locationData.name; $("profileLocation").textContent=locationData.name;
+    $("message").textContent="";
+  } catch(e) { $("weatherStatus").textContent="Weather unavailable"; $("message").textContent="Couldn't load live weather. Check your internet connection and try again."; }
+}
+function useLocation() {
+  if(!navigator.geolocation){fetchWeather();return;}
+  $("weatherStatus").textContent="Finding location…";
+  navigator.geolocation.getCurrentPosition(pos=>{
+    locationData={lat:pos.coords.latitude,lon:pos.coords.longitude,name:"Your current location"};
+    fetchWeather();
+  },()=>fetchWeather(),{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
+}
+$("refreshLocation").onclick=useLocation;
+loadSettings();
+useLocation();
+setInterval(()=>fetchWeather(),30*60*1000);
+if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body>
+</html>
